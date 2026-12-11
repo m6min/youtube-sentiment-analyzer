@@ -64,24 +64,31 @@ main { flex: 1; }
 .header-inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   height: 60px;
 }
-.brand {
-  font-weight: 700;
-  font-size: 15px;
-  text-decoration: none;
-  letter-spacing: -0.01em;
-}
-.nav { display: flex; gap: 20px; }
+.nav { display: flex; align-items: center; gap: 20px; }
 .nav a {
   font-size: 14px;
   color: var(--ink-soft);
   text-decoration: none;
 }
-.nav a:hover,
+.nav a:not(.github-btn):hover,
 .nav a[aria-current="page"] { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+
+.nav .github-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  color: var(--ink);
+  font-weight: 600;
+  transition: background-color .15s ease, color .15s ease;
+}
+.nav .github-btn:hover { background: var(--ink); color: var(--bg); }
 
 /* ---------- intro ---------- */
 .intro { padding: 48px 0 28px; }
@@ -289,6 +296,13 @@ h1 {
 }
 .how li + li { margin-top: 6px; }
 .how b { color: var(--ink); font-weight: 600; }
+/* highlighter-pen look */
+.how mark {
+  color: var(--ink);
+  font-weight: 500;
+  padding: 0 2px;
+  background: linear-gradient(transparent 45%, rgba(217, 115, 78, 0.32) 45%);
+}
 
 .meta {
   margin: 16px 0 0;
