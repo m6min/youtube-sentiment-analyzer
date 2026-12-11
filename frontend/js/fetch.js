@@ -15,42 +15,42 @@ const LABELS = {
   relevant: "Looks fine"
 };
 
-function showError(errorEl, message) {
-  document.querySelector("#list").replaceChildren();
+function showError(list, errorEl, message) {
+  list.setAttribute("aria-busy", "false");
+  list.replaceChildren();
   errorEl.textContent = message;
   errorEl.classList.remove("hidden");
 }
 
 function showEmpty(list) {
-  const empty = document.createElement("p");
-  empty.id = "no-data";
-  empty.textContent = "No videos have been analyzed this week yet.";
-  list.replaceChildren(empty);
+  list.setAttribute("aria-busy", "false");
+  const item = document.createElement("li");
+  item.id = "no-data";
+  item.textContent = "No videos have been analyzed this week yet.";
+  list.replaceChildren(item);
 }
 
-function buildCard(video, index) {
+function buildCard(video) {
   const score = Math.round(Number(video.clickbait_score) || 0);
   const verdict = verdictFor(score);
+
+  const item = document.createElement("li");
 
   // The whole card links to the video on YouTube.
   const card = document.createElement("a");
   card.className = "card";
   card.href = `https://www.youtube.com/watch?v=${encodeURIComponent(video.video_id)}`;
   card.target = "_blank";
-  card.rel = "noopener";
+  card.rel = "noopener noreferrer";
   card.dataset.verdict = verdict;
   card.style.setProperty("--score", score);
-
-  const rank = document.createElement("span");
-  rank.className = "rank";
-  rank.textContent = index + 1;
 
   const thumb = document.createElement("img");
   thumb.className = "thumb";
   thumb.src = video.thumbnail_url;
   thumb.alt = "";
   thumb.loading = "lazy";
-  // if the thumbnail can't load, show the empty gray box instead of a broken icon
+  // if the thumbnail can't load, show the empty tinted box instead of a broken icon
   thumb.addEventListener("error", () => {
     thumb.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
   }, { once: true });
@@ -62,8 +62,26 @@ function buildCard(video, index) {
   title.className = "card-title";
   title.textContent = video.title;
 
+  const meta = document.createElement("div");
+  meta.className = "card-meta";
+
+  const label = document.createElement("span");
+  label.className = "score-label";
+  label.textContent = LABELS[verdict];
+
+  const miniBar = document.createElement("span");
+  miniBar.className = "mini-bar";
+  miniBar.setAttribute("aria-hidden", "true");
+  const miniFill = document.createElement("span");
+  miniFill.className = "mini-bar-fill";
+  miniBar.append(miniFill);
+
+  meta.append(label, miniBar);
+  body.append(title, meta);
+
   const scoreBox = document.createElement("div");
   scoreBox.className = "card-score";
+  scoreBox.setAttribute("aria-label", `Score ${score} out of 100`);
 
   const num = document.createElement("span");
   num.className = "score-num";
@@ -73,14 +91,11 @@ function buildCard(video, index) {
   max.className = "score-max";
   max.textContent = "/100";
 
-  const label = document.createElement("span");
-  label.className = "score-label";
-  label.textContent = LABELS[verdict];
+  scoreBox.append(num, max);
 
-  scoreBox.append(num, max, label);
-  body.append(title, scoreBox);
-  card.append(rank, thumb, body);
-  return card;
+  card.append(thumb, body, scoreBox);
+  item.append(card);
+  return item;
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -100,12 +115,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       headers: { "X-Client-ID": clientId }
     });
   } catch {
-    showError(errorEl, "Couldn't reach the server. It may be starting up, so try refreshing in a few seconds.");
+    showError(list, errorEl, "Couldn't reach the server. It may be starting up, so try refreshing in a few seconds.");
     return;
   }
 
   if (response.status === 429) {
-    showError(errorEl, "Too many requests. Please wait a minute and refresh.");
+    showError(list, errorEl, "Too many requests. Please wait a minute and refresh.");
     return;
   }
 
@@ -117,7 +132,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   if (!response.ok || !data) {
-    showError(errorEl, "Couldn't load the rankings right now. Please try again later.");
+    showError(list, errorEl, "Couldn't load the rankings right now. Please try again later.");
     return;
   }
 
@@ -126,6 +141,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     return;
   }
 
-  const cards = data.rankings.map((video, i) => buildCard(video, i));
+  list.setAttribute("aria-busy", "false");
+  const cards = data.rankings.map((video) => buildCard(video));
   list.replaceChildren(...cards);
 });
