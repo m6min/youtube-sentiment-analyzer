@@ -4,75 +4,91 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>YouTube Clickbait Analyzer</title>
+<meta name="description" content="A student project that gives a rough clickbait score for a YouTube video, based on its title and comments." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style/main.css" />
 </head>
 <body>
 
-  <div id="loading">
-    <div class="spinner"></div>
-    <p>Reading the title &amp; comment reactions…</p>
+  <div id="loading" role="status" aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Reading the title and comments…</p>
+    <p class="loading-hint">The first try can take up to a minute while the server wakes up.</p>
   </div>
 
-  <div class="wrap">
-    <div class="topbar">
-      <a class="repo" href="https://github.com/m6min/youtube-sentiment-analyzer" target="_blank" rel="noopener">m6min/youtube-sentiment-analyzer</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">Clickbait Analyzer</a>
+      <nav class="nav">
+        <a href="rankings.html">This week</a>
+        <a href="https://github.com/m6min/youtube-sentiment-analyzer" target="_blank" rel="noopener">GitHub</a>
+      </nav>
     </div>
+  </header>
 
-    <h1>How clickbaity is this video?</h1>
-    <p class="lede">One clear score, built from two signals: the <b>title</b> and the <b>comment reactions</b>.</p>
+  <main class="container">
+    <section class="intro">
+      <h1>Check a YouTube video for clickbait</h1>
+      <p class="lede">
+        Paste a link. The app looks at the video's title and how negative the comments are,
+        then gives a rough score from 0 to 100.
+      </p>
+    </section>
 
     <form id="form" class="field" autocomplete="off">
-      <label for="url">Video link</label>
-      <input id="url" type="text" placeholder="https://youtube.com/watch?v=..." />
+      <label for="url">YouTube link</label>
+      <input id="url" type="text" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." />
       <button id="run" type="submit">Analyze</button>
+      <p class="hint">Works best with Turkish videos, since the comment model was trained on Turkish.</p>
     </form>
 
     <div id="error" class="error-box hidden" role="alert"></div>
 
-    <div id="result" class="result-card hidden">
-      <p class="title-line">Analyzed: <b id="videoTitle"></b></p>
-
-      <div class="gauge-box">
-        <svg class="gauge" viewBox="0 0 220 140" role="img" aria-label="Clickbait score gauge">
-          <path class="gauge-track" d="M 20 115 A 90 90 0 0 1 200 115" pathLength="100"></path>
-          <path id="fill" class="gauge-fill" d="M 20 115 A 90 90 0 0 1 200 115" pathLength="100"></path>
-          <text class="gauge-label" x="20" y="136">0</text>
-          <text class="gauge-label" x="200" y="136" text-anchor="end">100</text>
-        </svg>
-        <div class="big-score"><span id="score"></span><span class="unit">%</span></div>
+    <section id="result" class="result hidden" aria-live="polite">
+      <div class="result-video">
+        <p id="channel" class="channel hidden"></p>
+        <h2 id="videoTitle" class="video-title"></h2>
       </div>
 
-      <div class="verdict">
-        <span id="pill" class="pill"><span class="pill-label">Decision:</span><span id="pillText"></span></span>
-        <p class="explain" id="explain"></p>
+      <div class="result-score">
+        <p class="score"><span id="score"></span><span class="score-max">/100</span></p>
+        <span id="verdict" class="badge"></span>
       </div>
 
-      <div class="weights" aria-label="How the score is weighted">
-        <div class="weights-bar"><span class="w-title" style="width:20%"></span><span class="w-comments" style="width:80%"></span></div>
-        <div class="weights-legend">
-          <span><i class="w-title"></i>Title · 20%</span>
-          <span><i class="w-comments"></i>Comment reactions · 80%</span>
+      <div class="scale" aria-hidden="true">
+        <div class="bar"><span class="bar-fill"></span></div>
+        <div class="zones">
+          <span class="zone zone-relevant">Looks fine</span>
+          <span class="zone zone-neutral">Mixed</span>
+          <span class="zone zone-clickbait">Likely clickbait</span>
         </div>
       </div>
 
-      <p class="meta">
-        <span>Source: <b id="source"></b></span>
-        <span id="commentsMeta" class="hidden"> · <b id="comments"></b> comments</span>
-        <span class="disclaimer"> · Experimental signal, not a definitive judgment.</span>
-      </p>
-    </div>
-  </div>
+      <p id="explain" class="explain"></p>
 
-  <footer class="foot">
-    <a href="rankings.html">
-      View weekly rankings
-      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-        <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </a>
+      <details class="how">
+        <summary>How is this score calculated?</summary>
+        <ul>
+          <li><b>80% comes from the comments.</b> A Turkish sentiment model reads up to 500 comments and we count how many are negative.</li>
+          <li><b>20% comes from the title.</b> A small model trained on labeled titles looks at the words, exclamation marks and capital letters.</li>
+          <li><b>Labels:</b> below 40 is "Looks fine", 40–59 is "Mixed", 60 and above is "Likely clickbait".</li>
+          <li>This is a student project. The score is a rough signal, not a final answer.</li>
+        </ul>
+      </details>
+
+      <p class="meta">
+        <span id="source"></span>
+        <span id="commentsMeta" class="hidden"> · Based on <b id="comments"></b> comments</span>
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>A student project. Results are experimental.</p>
+    </div>
   </footer>
 
   <script src="js/main.js"></script>

@@ -1,12 +1,86 @@
 // APPLICATION URL
 const BACKEND = "https://yt-analyzer-p56w.onrender.com";
 
-const COLORS = { clickbait: "#FF5A5F", neutral: "#F0B23D", relevant: "#2FD08A" };
-
+// Same thresholds the backend uses (backend/app/utils/get_score.py).
+// The rankings endpoint only sends the score, so we work out the label here.
 function verdictFor(score) {
-  if (score >= 55) return "clickbait";
-  if (score >= 35) return "neutral";
+  if (score >= 60) return "clickbait";
+  if (score >= 40) return "neutral";
   return "relevant";
+}
+
+const LABELS = {
+  clickbait: "Likely clickbait",
+  neutral: "Mixed",
+  relevant: "Looks fine"
+};
+
+function showError(errorEl, message) {
+  document.querySelector("#list").replaceChildren();
+  errorEl.textContent = message;
+  errorEl.classList.remove("hidden");
+}
+
+function showEmpty(list) {
+  const empty = document.createElement("p");
+  empty.id = "no-data";
+  empty.textContent = "No videos have been analyzed this week yet.";
+  list.replaceChildren(empty);
+}
+
+function buildCard(video, index) {
+  const score = Math.round(Number(video.clickbait_score) || 0);
+  const verdict = verdictFor(score);
+
+  // The whole card links to the video on YouTube.
+  const card = document.createElement("a");
+  card.className = "card";
+  card.href = `https://www.youtube.com/watch?v=${encodeURIComponent(video.video_id)}`;
+  card.target = "_blank";
+  card.rel = "noopener";
+  card.dataset.verdict = verdict;
+  card.style.setProperty("--score", score);
+
+  const rank = document.createElement("span");
+  rank.className = "rank";
+  rank.textContent = index + 1;
+
+  const thumb = document.createElement("img");
+  thumb.className = "thumb";
+  thumb.src = video.thumbnail_url;
+  thumb.alt = "";
+  thumb.loading = "lazy";
+  // if the thumbnail can't load, show the empty gray box instead of a broken icon
+  thumb.addEventListener("error", () => {
+    thumb.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  }, { once: true });
+
+  const body = document.createElement("div");
+  body.className = "card-body";
+
+  const title = document.createElement("h2");
+  title.className = "card-title";
+  title.textContent = video.title;
+
+  const scoreBox = document.createElement("div");
+  scoreBox.className = "card-score";
+
+  const num = document.createElement("span");
+  num.className = "score-num";
+  num.textContent = score;
+
+  const max = document.createElement("span");
+  max.className = "score-max";
+  max.textContent = "/100";
+
+  const label = document.createElement("span");
+  label.className = "score-label";
+  label.textContent = LABELS[verdict];
+
+  scoreBox.append(num, max, label);
+  body.append(title, scoreBox);
+  card.append(rank, thumb, body);
+  return card;
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -19,70 +93,39 @@ document.addEventListener("DOMContentLoaded", async () => {
   const list = document.querySelector("#list");
   const errorEl = document.querySelector("#error");
 
+  let response;
   try {
-    const response = await fetch(`${BACKEND}/rankings`, {
+    response = await fetch(`${BACKEND}/rankings`, {
       method: "GET",
       headers: { "X-Client-ID": clientId }
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.detail || "Couldn't fetch rankings.");
-    }
-
-    if (!data.rankings || data.rankings.length === 0) {
-      list.innerHTML = `<p id="no-data">${data.message || "No analyzed videos this week yet."}</p>`;
-      return;
-    }
-
-    data.rankings.forEach((video, i) => {
-      const verdict = verdictFor(video.clickbait_score);
-      const color = COLORS[verdict];
-
-      const card = document.createElement("article");
-      card.className = "card";
-
-      const rank = document.createElement("div");
-      rank.className = "rank mono";
-      rank.textContent = String(i + 1).padStart(2, "0");
-
-      const thumb = document.createElement("div");
-      thumb.className = "thumb";
-      thumb.style.backgroundImage = `url("${video.thumbnail_url}")`;
-      thumb.innerHTML = `
-        <span class="play">
-          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-            <path d="M8 5v14l11-7z" fill="rgba(236,238,241,0.85)"/>
-          </svg>
-        </span>`;
-
-      const body = document.createElement("div");
-      body.className = "card-body";
-
-      const title = document.createElement("h2");
-      title.className = "card-title";
-      title.textContent = `"${video.title}"`;
-
-      const scoreBox = document.createElement("div");
-      scoreBox.className = "card-score";
-
-      const num = document.createElement("span");
-      num.className = "score-num mono";
-      num.textContent = `%${Math.round(video.clickbait_score)}`;
-      num.style.color = color;
-
-      const label = document.createElement("span");
-      label.className = "score-label";
-      label.textContent = verdict;
-
-      scoreBox.append(num, label);
-      body.append(title, scoreBox);
-      card.append(rank, thumb, body);
-      list.appendChild(card);
-    });
-  } catch (err) {
-    errorEl.textContent = err.message;
-    errorEl.classList.remove("hidden");
+  } catch {
+    showError(errorEl, "Couldn't reach the server. It may be starting up, so try refreshing in a few seconds.");
+    return;
   }
+
+  if (response.status === 429) {
+    showError(errorEl, "Too many requests. Please wait a minute and refresh.");
+    return;
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok || !data) {
+    showError(errorEl, "Couldn't load the rankings right now. Please try again later.");
+    return;
+  }
+
+  if (!Array.isArray(data.rankings) || data.rankings.length === 0) {
+    showEmpty(list);
+    return;
+  }
+
+  const cards = data.rankings.map((video, i) => buildCard(video, i));
+  list.replaceChildren(...cards);
 });

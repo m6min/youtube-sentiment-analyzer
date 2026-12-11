@@ -14,19 +14,51 @@ if (!clientId) {
   localStorage.setItem("clientId", clientId);
 }
 
+// Labels and short explanations for each result.
+// Keep these honest: the score comes from negative comments (80%)
+// and the title model (20%). It doesn't watch the video.
 const VERDICT = {
-  clickbait: { color: "#FF5A5F", explain: "High risk — the title promises more than the content delivers." },
-  neutral:   { color: "#F0B23D", explain: "Mixed signals — not enough to call it either way." },
-  relevant:  { color: "#2FD08A", explain: "Low risk — title and comments look consistent." }
+  clickbait: {
+    label: "Likely clickbait",
+    explain: "A lot of the comments are negative. Sometimes that means viewers felt the title was misleading, but it can have other reasons too."
+  },
+  neutral: {
+    label: "Mixed",
+    explain: "Some comments are negative, some aren't. Not enough to say much either way."
+  },
+  relevant: {
+    label: "Looks fine",
+    explain: "Most comments aren't negative, and nothing here points to clickbait."
+  }
 };
 
+const NO_COMMENTS_TEXT =
+  "We couldn't read any comments for this video, so only the title was checked. In this case the score can't go above 20.";
+
 const SOURCE = {
-  database: "Database (cache)",
-  youtube_api_and_nlp: "YouTube API & NLP"
+  database: "Saved result (analyzed in the last 10 days)",
+  youtube_api_and_nlp: "New analysis"
 };
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Sets text only if the element exists on the page.
+function setText(selector, value) {
+  const el = document.querySelector(selector);
+  if (el) el.textContent = value;
+  return el;
+}
+
+function toggle(selector, show) {
+  const el = document.querySelector(selector);
+  if (el) el.classList.toggle("hidden", !show);
+}
+
+function formatNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n.toLocaleString("en-US") : "";
 }
 
 function showError(message) {
@@ -38,11 +70,42 @@ function hideError() {
   errorEl.classList.add("hidden");
 }
 
+// Turns a failed response into a message people can understand.
+async function readError(response) {
+  if (response.status === 429) {
+    return "Too many requests. Please wait a minute and try again.";
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    // not JSON (for example a proxy error page)
+  }
+
+  if (data && data.detail) {
+    if (Array.isArray(data.detail) && data.detail[0]?.msg) {
+      return "That doesn't look like a valid link. Please paste a full YouTube URL.";
+    }
+    if (typeof data.detail === "string") {
+      if (data.detail === "Invalid video url") {
+        return "We couldn't find a video ID in that link. Please check it and try again.";
+      }
+      if (data.detail === "Video not found") {
+        return "We couldn't find that video. It might be private or deleted.";
+      }
+      return data.detail;
+    }
+  }
+
+  return "Something went wrong on the server. Please try again in a bit.";
+}
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const url = urlInput.value.trim();
   if (!url) {
-    showError("Please enter a proper YouTube video link.");
+    showError("Please paste a YouTube video link first.");
     return;
   }
 
@@ -53,32 +116,29 @@ form.addEventListener("submit", async (e) => {
 
   const MIN_LOADING_TIME = 600;
   try {
-    const [response] = await Promise.all([
-      fetch(`${BACKEND}/analyze`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Client-ID": clientId
-        },
-        body: JSON.stringify({ video_url: url })
-      }),
-      sleep(MIN_LOADING_TIME)
-    ]);
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      let errorMessage = "An error occurred on the server.";
-      if (data.detail) {
-        if (Array.isArray(data.detail)) {
-          errorMessage = data.detail[0].msg;
-        } else if (typeof data.detail === "string") {
-          errorMessage = data.detail;
-        }
-      }
-      throw new Error(errorMessage);
+    let response;
+    try {
+      [response] = await Promise.all([
+        fetch(`${BACKEND}/analyze`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Client-ID": clientId
+          },
+          body: JSON.stringify({ video_url: url })
+        }),
+        sleep(MIN_LOADING_TIME)
+      ]);
+    } catch {
+      // fetch only throws when the server can't be reached at all
+      throw new Error("Couldn't reach the server. It may be starting up, so try again in a few seconds.");
     }
 
+    if (!response.ok) {
+      throw new Error(await readError(response));
+    }
+
+    const data = await response.json();
     displayResults(data);
     urlInput.value = "";
   } catch (err) {
@@ -90,34 +150,40 @@ form.addEventListener("submit", async (e) => {
 });
 
 function displayResults(data) {
-  const verdict = data.analyze_results.overall_sentiment;
-  const score = Math.round(data.analyze_results.clickbait_score);
-  const meta = VERDICT[verdict] || { color: "#F0B23D", explain: "Couldn't analyze comments." };
-  const color = meta.color;
+  const results = data.analyze_results || {};
+  const video = data.video_info || {};
+  const verdict = results.overall_sentiment;
+  const score = Math.round(Number(results.clickbait_score) || 0);
+  const meta = VERDICT[verdict] || { label: "Unknown", explain: "We couldn't make sense of this result." };
 
-  document.querySelector("#pill").className = "pill " + verdict;
-  document.querySelector("#pillText").textContent = verdict ? verdict.charAt(0).toUpperCase() + verdict.slice(1) : "";
+  // Colors and the score bar are handled in CSS using these two values.
+  resultEl.dataset.verdict = verdict || "unknown";
+  resultEl.style.setProperty("--score", score);
 
-  const scoreEl = document.querySelector("#score");
-  scoreEl.textContent = score;
-  scoreEl.style.color = color;
+  // video
+  setText("#videoTitle", video.title || "");
+  const channel = video.channel_title || "";
+  setText("#channel", channel);
+  toggle("#channel", Boolean(channel));
 
-  document.querySelector("#videoTitle").textContent = data.video_info.title;
-  document.querySelector("#explain").textContent = meta.explain;
+  // score + verdict
+  setText("#score", score);
+  setText("#verdict", meta.label);
 
-  // gauge
-  document.querySelector("#fill").style.stroke = color;
-  document.querySelector("#fill").style.strokeDasharray = score + " 100";
+  // Fresh analyses tell us how many comments were read.
+  // Cached results don't, so we only show the note when we know.
+  const commentCount = data.comments_count_retrieved;
+  const noComments = commentCount === 0;
+  setText("#explain", noComments ? NO_COMMENTS_TEXT : meta.explain);
 
-  // meta
-  document.querySelector("#source").textContent = SOURCE[data.source] || data.source;
+  // details
+  setText("#source", SOURCE[data.source] || data.source || "");
 
-  const commentsMeta = document.querySelector("#commentsMeta");
-  if (typeof data.comments_count_retrieved === "number") {
-    document.querySelector("#comments").textContent = data.comments_count_retrieved.toLocaleString("en-US");
-    commentsMeta.classList.remove("hidden");
+  if (typeof commentCount === "number" && commentCount > 0) {
+    setText("#comments", formatNumber(commentCount));
+    toggle("#commentsMeta", true);
   } else {
-    commentsMeta.classList.add("hidden");
+    toggle("#commentsMeta", false);
   }
 
   resultEl.classList.remove("hidden");

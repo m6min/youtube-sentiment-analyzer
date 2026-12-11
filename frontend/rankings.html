@@ -3,32 +3,45 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Weekly Rankings — YouTube Clickbait Analyzer</title>
+<title>This week — YouTube Clickbait Analyzer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style/main.css" />
 </head>
 <body>
-  <div class="rankings-wrap">
-    <div class="topbar">
-      <a class="repo" href="https://github.com/m6min/youtube-sentiment-analyzer" target="_blank" rel="noopener">m6min/youtube-sentiment-analyzer</a>
-    </div>
 
-    <h1>Weekly rankings</h1>
-    <p class="lede">The most clickbaity videos analyzed this week, ordered by score.</p>
+  <header class="site-header">
+    <div class="container container-wide header-inner">
+      <a class="brand" href="index.html">Clickbait Analyzer</a>
+      <nav class="nav">
+        <a href="rankings.html" aria-current="page">This week</a>
+        <a href="https://github.com/m6min/youtube-sentiment-analyzer" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container container-wide">
+    <section class="intro">
+      <h1>Lowest scores this week</h1>
+      <p class="lede">
+        Videos analyzed in the last 7 days with the lowest scores.
+        A lower score means fewer signs of clickbait.
+      </p>
+    </section>
 
     <div id="error" class="error-box hidden" role="alert"></div>
-    <div class="list" id="list"></div>
-  </div>
+    <div class="list" id="list">
+      <p class="list-loading">Loading…</p>
+    </div>
 
-  <footer class="foot">
-    <a href="index.html">
-      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" style="transform:rotate(180deg)">
-        <path d="M5 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      Go home
-    </a>
+    <p class="back"><a class="button-secondary" href="index.html">Analyze a video</a></p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container container-wide">
+      <p>A student project. Results are experimental.</p>
+    </div>
   </footer>
 
   <script src="js/fetch.js"></script>
