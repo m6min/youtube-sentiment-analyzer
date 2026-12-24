@@ -7,7 +7,7 @@ The project combines a locally trained title classifier with a Turkish sentiment
 ## Live Demo
 
 The demo is available here to test it live:
-[Live Demo](https://yt-analyzer-eosin.vercel.app/)
+[Live Demo](https://yt-cb-analyzer.vercel.app/)
 
 ## Why I Built This Project
 
